@@ -87,8 +87,8 @@ class InterfaceSyncPayloadBuilder:
         return InterfaceSyncPayloadBuilder.create(OutgoingInterfaceSync.CASES, {'t': 4, 'd': 1})
 
     @staticmethod
-    def dialog_menu_select(selected_item: str | int, next_items_count: int=0, r: int=1) -> bytes:
-        data = {'r': int(r), 'i': str(selected_item), 'l': int(next_items_count)}
+    def dialog_menu_select(r: int, l: int=-1, text: str='') -> bytes:
+        data = {'r': int(r), 'i': str(text), 'l': int(l)}
         return InterfaceSyncPayloadBuilder.create(OutgoingInterfaceSync.DIALOG_MENU, data)
 
     @staticmethod

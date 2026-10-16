@@ -1,3 +1,5 @@
+import re
+
 from core import logger
 from .packets import PacketBuilder
 from .interfaces import parse_json_payload
@@ -71,10 +73,40 @@ class JsonAPI:
         self._case_reward_cache = []
         return True
 
-    def SendDialogResponse(self, selected_item: str | int, next_items_count: int=0, r: int=1) -> None:
+    def SendDialogResponse(self, r: int, l: int=-1, i: str | None=None, *, text: str | None=None) -> bool:
         if not self.session.connected:
-            return
-        self._send_interface_packet(PacketBuilder.interface_dialog_menu_select(selected_item, next_items_count, r), packet_name='interface_dialog_menu_select')
+            return False
+        if not isinstance(r, int) or r not in (0, 1):
+            raise ValueError('r must be 0 or 1')
+        if not isinstance(l, int) or l < -1:
+            raise ValueError('l must be -1 or a zero-based row index')
+        if i is not None and text is not None:
+            raise ValueError('Pass either i or text, not both')
+        if i is not None:
+            text = i
+        dialog = self.session.chat.get_last_dialog()
+        if text is None and l >= 0:
+            if not dialog or dialog.get('dialog_id') in (-1, 65535):
+                raise ValueError('No open dialog to resolve the selected row')
+            style = dialog.get('dialog_style')
+            if style not in (2, 4, 5):
+                raise ValueError('Automatic row text requires a list dialog')
+            rows = dialog.get('dialog_info', '').replace('\r\n', '\n').split('\n')
+            while rows and rows[-1] == '':
+                rows.pop()
+            if style == 5:
+                rows = rows[1:]
+            if l >= len(rows):
+                raise ValueError(f'Dialog row {l} does not exist')
+            text = re.sub(r'\{[^{}]{6}\}', '', rows[l].split('\t', 1)[0])
+        if text is None:
+            text = ''
+        if not isinstance(text, str):
+            raise TypeError('text must be a string')
+        return self._send_interface_packet(
+            PacketBuilder.interface_dialog_menu_select(r, l, text),
+            packet_name='interface_dialog_menu_select',
+        )
 
     def send_call_notification_response(self, notification_type: int=2, button: int=1) -> None:
         if not self.session.connected:
@@ -174,3 +206,46 @@ class JsonAPI:
             PacketBuilder.rpc_build("picked_up_interact", int(pickup_id)),
             rpc_name="picked_up_interact",
         )
+
+    def open_inventory(self) -> bool:
+        if not self.session.connected:
+            return False
+        self.sendchat('/inv')
+        return True
+
+    # Клиентские взаимодействия с предметами (interface 33).
+    # Источник: InvActionWithJSON + вызовы в UILayoutUsersInventory.
+    # t=19 use: sendIdAndPositionToServer(19, oldInvId, oldPos) -> {t,ga,s}
+    # t=18 delete: deleteThisItem -> sendIdAndPositionToServer(18, oldInvId, pos)
+    # t=23 move в инвентаре: sendIdWithOldAndNewPositionsToServer(23, id, oldPos, newPos)
+    # t=4 slot->inv: sendIdWithOldAndNewPositionsToServer(4, id, slotPos, invPos)
+    # t=32 sim slot->inv: sendIdAndPositionToServer(32, oldSlotId, pos)
+    INVENTORY_ITEM_ACTIONS = {
+        4: 'slot_to_inventory',
+        18: 'delete_item',
+        19: 'use_item',
+        23: 'move_in_inventory',
+        32: 'sim_slot_to_inventory',
+    }
+
+    def inventory_action(self, item_id: int, action: int, position: int = 0, old_position: int = 0) -> bool:
+        try:
+            item_id = int(item_id)
+            action = int(action)
+            position = int(position)
+            old_position = int(old_position)
+        except (TypeError, ValueError):
+            return False
+        if action not in self.INVENTORY_ITEM_ACTIONS:
+            return False
+        if not self.session.connected:
+            return False
+        if action in (4, 23):
+            data = {'t': action, 'ga': item_id, 'os': old_position, 's': position}
+        elif action == 19:
+            # Пример живого пакета: {"ga":58,"os":0,"s":0,"t":19}.
+            # Ванилла шлет {t,ga,s}, лишний os сервер игнорит (optInt), шлем как в примере.
+            data = {'t': action, 'ga': item_id, 'os': old_position, 's': position}
+        else:  # 18, 32 -> {t,ga,s}
+            data = {'t': action, 'ga': item_id, 's': position}
+        return bool(self.send_json(33, data))

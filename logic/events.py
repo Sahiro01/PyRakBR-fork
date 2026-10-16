@@ -554,3 +554,8 @@ def _default_on_player_animation(
 @emitter.on("OnPlayerClearAnimation")
 def _default_on_player_clear_animation(bot, player_id):
     pass
+
+
+@emitter.on("OnOpenInventory")
+def _default_on_open_inventory(bot, items, skin):
+    pass

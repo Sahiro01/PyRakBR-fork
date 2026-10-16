@@ -5,7 +5,7 @@
 ```python
 bot.setbotfood(8)
 bot.pickup_interact(18)
-bot.SendDialogResponse("1.", next_items_count=0)
+bot.SendDialogResponse(r=1, l=0)
 ```
 
 ## Методы
@@ -14,14 +14,14 @@ bot.SendDialogResponse("1.", next_items_count=0)
 |---|---|
 | `Sendpassword(password=None)` | Вход; без аргумента берёт пароль из конфигурации регистрации |
 | `send_npc_dialog_response(button_key)` | Ответ NPC по `bk`, не по позиции кнопки |
-| `pickup_interact(pickup_id)` | Взаимодействие с пикапом через RPC 413 |
+| `pickup_interact(pickup_id)` | Отправить кнопку взаимодействия |
 | `setbotfood(item_id)` | Выбор еды |
 | `GetFreeReward()` | Получить бесплатную награду донат-меню |
 | `DonatMenuClose()` | Закрыть донат-меню |
 | `CaseOpen(case_id, skip_animation=True)` | Открыть кейс |
 | `CaseCollectReward(prize_ids=None)` | Забрать призы, по умолчанию из последнего CaseRewardOpen |
 | `CaseMenuClose()` | Закрыть кейсы и очистить кэш призов |
-| `SendDialogResponse(selected_item, next_items_count=0, r=1)` | Ответ меню 10 |
+| `SendDialogResponse(r, l=-1, i=None)` | Ответ меню 10 |
 | `send_call_notification_response(notification_type=2, button=1)` | Ответ боковому уведомлению |
 | `send_notification_response(c=13, notification_type=0, notification_s=0, button=0)` | Ответ обычному уведомлению |
 | `get_rewards()` | Список последних наград |
@@ -32,6 +32,13 @@ bot.SendDialogResponse("1.", next_items_count=0)
 | `stop_cinematic()` | Закрыть катсцену |
 | `close_npc_dialog()` | Закрыть реплику NPC, интерфейс 114 |
 | `select_spawn(spawn_id)` | Выбрать место появления |
+
+`SendDialogResponse(r=1, l=0)` берёт `i` из строки `l` последнего диалога:
+первая колонка без цветовых кодов; заголовок таблицы стиля 5 не учитывается.
+`l` начинается с нуля, -1 означает отсутствие выбора.
+Для ввода: `bot.SendDialogResponse(r=1, i="Текст")`.
+`i=None` включает автозаполнение по `l`; явно переданный `i`, включая пустую строку, отправляется без замены. Параметр `text` сохранён как альтернативное имя для совместимости.
+При отсутствии диалога или строки автоматический выбор вызывает `ValueError`.
 
 ## События
 
@@ -94,3 +101,40 @@ ack_timeout = 15
 `register_gender`, `register_skin`, `finish_registration`. Ручной вход:
 `send_auth_password(password)`. Для ручного управления установите `enabled=false`.
 `registration_status()` возвращает состояние автоматического модуля.
+
+
+## Инвентарь
+
+Интерфейс 33. `bot.open_inventory()` отправляет `/inv`. Больше методов нет:
+предметы получаются только из эвента.
+
+Событие:
+
+- `OnOpenInventory(bot, items, skin)` — сервер открыл именно свой инвентарь
+  (`o=1` и `mutableTypeInterface`/`i==0`). Трейд/обмен (`i!=0`) эвент не вызывает.
+  `items` — копия массива `it`, `skin` — `ps` (одетый скин, int).
+
+```python
+@emitter.on("OnOpenInventory")
+def inventory_open(bot, items, skin):
+    print(items, skin)
+```
+
+Вес/хunger/VIP/слоты (`w`, `mw`, `s`, `v`, `ai`, `sl`, `nm`, `m`) не хранятся:
+хп/броня — через `getbothealth()/getbotarmour()` и `OnSetPlayerHealth/OnSetPlayerArmour`.
+
+Действия с предметами: `bot.inventory_action(item_id, action, position=0, old_position=0)`
+отправляет interface 33, поля подставляются сами. Возвращает `False` без коннекта
+или при неизвестном `action`.
+
+| action (`t`) | название | итоговый JSON |
+|---|---|---|
+| 19 | `use_item` — использовать/надеть | `{"t":19,"ga":id,"os":old_position,"s":position}` (пример: `{"ga":58,"os":0,"s":0,"t":19}`) |
+| 18 | `delete_item` — выкинуть | `{"t":18,"ga":id,"s":position}` |
+| 23 | `move_in_inventory` — переложить внутри инвентаря | `{"t":23,"ga":id,"os":old_position,"s":position}` |
+| 4 | `slot_to_inventory` — слот → инвентарь | `{"t":4,"ga":id,"os":old_position,"s":position}` |
+| 32 | `sim_slot_to_inventory` — симка из слота → инвентарь | `{"t":32,"ga":id,"s":position}` |
+
+```python
+bot.inventory_action(58, 19)  # использовать симку, как {"ga":58,"os":0,"s":0,"t":19}
+```

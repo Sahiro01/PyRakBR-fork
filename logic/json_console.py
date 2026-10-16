@@ -14,7 +14,16 @@ def format_interface(result):
     title = None
     details = ''
     text = ''
-    if state == 'notification':
+    if state == 'inventory_opened':
+        title = 'INVENTORY'
+        data = result['json']
+        details = f"player={clean_text(data.get('n'))} | weight={data.get('w')}/{data.get('mw')} | hunger={data.get('s')}"
+        text = f"Items: {data.get('it', [])}\nSlots: {data.get('ai', [])}"
+    elif state == 'inventory_closed':
+        return '[INVENTORY] Closed'
+    elif state == 'inventory_update':
+        return f"[INVENTORY] {result['inventory_action']}: {result['json']}"
+    elif state == 'notification':
         title = 'NOTIFICATION'
         details = ' | '.join(f'{key}={result.get("notification_" + key)}' for key in ('t', 'd', 's', 'b'))
         details += f" | has_button={bool(result.get('notification_has_button'))} | k={clean_text(result.get('notification_button_text'))!r}"

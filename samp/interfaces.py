@@ -3,9 +3,11 @@ import struct
 
 from .constants import PacketID
 from .interface_parsers import InterfaceParser
+from logic.inventory import parse_inventory
 
 
 class InterfaceID:
+    INVENTORY = 33
     AUTH = 38
     SPAWN_SELECT = 50
     NOTIFICATION = 13
@@ -23,6 +25,7 @@ class InterfaceID:
 
 
 INTERFACE_PARSERS = {
+    InterfaceID.INVENTORY: parse_inventory,
     InterfaceID.SPAWN_SELECT: InterfaceParser.spawn_select,
     InterfaceID.NOTIFICATION: InterfaceParser.notification,
     InterfaceID.DONATE_MENU: InterfaceParser.donat_menu,

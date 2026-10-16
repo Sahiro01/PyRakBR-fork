@@ -440,7 +440,7 @@ class RPCParser:
         x = bs.read_float()
         y = bs.read_float()
         z = bs.read_float()
-
+        
         return {
             "pickup_id": int(pickup_id),
             "model_id": int(model_id),
@@ -487,7 +487,9 @@ class RPCParser:
         use_los_raw = bs.read_uint8()
         attached_player_id = bs.read_uint16()
         attached_vehicle_id = bs.read_uint16()
-        text = bs.read_cstring('cp1251', errors='ignore', max_length=4096)
+        text_len = bs.read_uint32() 
+        text = bs.read_string(text_len, encoding='utf-8', errors='ignore')
+
         return {'label_id': int(label_id), 'color': int(color), 'x': float(x), 'y': float(y), 'z': float(z), 'draw_distance': float(draw_distance), 'use_los': bool(use_los_raw), 'attached_player_id': int(attached_player_id), 'attached_vehicle_id': int(attached_vehicle_id), 'text': text}
 
 
@@ -730,6 +732,7 @@ class RPCParser:
         fZoom = bs.read_float()
         wColor1 = bs.read_uint16()
         wColor2 = bs.read_uint16()
+        bs.skip_bits(16)
         szTextLen = bs.read_uint16()
         szText = bs.read_string(szTextLen, "cp1251", errors="ignore") if szTextLen > 0 else ""
 
@@ -1464,20 +1467,9 @@ class PacketParser:
             if cwNeg:
                 qw = -qw
 
-            hl = bs.read_bits(4)
-            al = bs.read_bits(4)
-            if hl == 0x0F:
-                health = 100
-            elif hl == 0:
-                health = 0
-            else:
-                health = hl * 7
-            if al == 0x0F:
-                armour = 100
-            elif al == 0:
-                armour = 0
-            else:
-                armour = al * 7
+            health = bs.read_uint16()
+            armour = bs.read_uint16()
+
 
             weapon = bs.read_uint8()
             special_action = bs.read_uint8()

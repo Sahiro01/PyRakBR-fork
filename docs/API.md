@@ -17,7 +17,7 @@
 ## Chat / Dialogs
 
 - `sendchat(message)` - Отправляет сообщение в чат. Строки с `/` отправляются как server command.
-- `SendDialogResponse(selected_item, next_items_count=0, r=1)` - Отправляет ответ JSON-меню интерфейса 10.
+- `SendDialogResponse(r, l=-1, i=None)` - Отправляет ответ JSON-меню интерфейса 10.
 - `sendClickTextdraw(textdraw_id)` - Нажимает textdraw.
 - `SetKey(keys=None, lr=None, ud=None)` - Устанавливает состояние клавиш (`keys` 0..65535) и осей управления `lr`/`ud` (-32768..32767) бота. Любые `None` параметры не изменяют текущее значение. Возвращает `True` при успешной установке.
 

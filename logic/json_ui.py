@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 from core import logger
 from .json_console import format_interface
+from .inventory import Inventory
 
 
 @dataclass(frozen=True)
@@ -21,10 +22,11 @@ class JsonUI:
     def __init__(self, session, config=None):
         self.session = session
         self.config = config or JsonUIConfig()
+        self.inventory = Inventory(session)
         self.reset()
 
     def reset(self):
-        pass
+        self.inventory.reset()
 
     @property
     def api(self):
@@ -32,6 +34,8 @@ class JsonUI:
 
     def handle(self, result):
         state = result.get('state')
+        if result['interface_id'] == 33:
+            self.inventory.handle(result)
         emit = self.session._emit_callback
         if state == 'notification':
             has_button = bool(result.get('notification_has_button'))
